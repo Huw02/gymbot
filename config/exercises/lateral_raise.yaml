@@ -1,0 +1,74 @@
+name: lateral_raise
+display_name: "Lateral Raise"
+required_view: side
+primary_joints:
+  - left_shoulder
+  - left_elbow
+  - left_wrist
+  - left_hip
+
+angles:
+  arm_raise_angle:
+    joints: [shoulder, elbow, vertical]
+    description: "Angle of upper arm from vertical — 0° = arm at side, 90° = arm at shoulder height"
+  elbow_angle:
+    joints: [shoulder, elbow, wrist]
+    description: "Elbow bend — should stay slightly bent throughout"
+  back_angle:
+    joints: [shoulder, hip, vertical]
+    description: "Torso angle relative to vertical — detects swinging"
+
+rep_detection:
+  tracking_angle: arm_raise_angle
+  tracking_inverted: true           # angle is LOW at rest, HIGH at peak — invert for state machine
+  standing_range: [150, 180]        # inverted: arm at side (~5-20° actual → 160-175° inverted)
+  bottom_range: [75, 120]           # inverted: arm at shoulder height (~70-90° actual → 90-110° inverted)
+  min_rep_duration_frames: 6
+  max_rep_duration_frames: 50
+
+form_rules:
+  too_low:
+    angle: arm_raise_angle
+    threshold: 65
+    direction: below
+    at_phase: bottom
+    severity: warning
+    feedback: "Raise your arms to shoulder height"
+    feedback_da: "Løft armene op til skulder-højde"
+
+  too_high:
+    angle: arm_raise_angle
+    threshold: 100
+    direction: above
+    at_phase: bottom
+    severity: info
+    feedback: "Don't raise past shoulder height — that shifts load to traps"
+    feedback_da: "Løft ikke over skulder-højde — det skifter belastningen til trapezmusklen"
+
+  swinging:
+    angle: back_angle
+    threshold: 15
+    direction: above
+    severity: warning
+    feedback: "No swinging — keep your torso still"
+    feedback_da: "Ingen sving — hold overkroppen stille"
+
+  elbow_too_bent:
+    angle: elbow_angle
+    threshold: 130
+    direction: below
+    at_phase: bottom
+    severity: info
+    feedback: "Keep a slight bend in the elbows — don't curl them in"
+    feedback_da: "Hold en let bøjning i albuerne — fold dem ikke ind"
+
+ml_model:
+  path: "models/lateral_raise_classifier.pkl"
+  features: [arm_raise_angle, elbow_angle, back_angle]
+  sequence_length: 12
+  labels:
+    - good
+    - too_low
+    - too_high
+    - swinging
+    - elbow_too_bent

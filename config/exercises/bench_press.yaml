@@ -1,0 +1,64 @@
+name: bench_press
+display_name: "Dumbbell Bench Press"
+required_view: side
+primary_joints:
+  - left_shoulder
+  - left_elbow
+  - left_wrist
+
+angles:
+  elbow_angle:
+    joints: [shoulder, elbow, wrist]
+    description: "Angle at the elbow joint"
+  shoulder_angle:
+    joints: [hip, shoulder, elbow]
+    description: "Upper arm angle to torso"
+  wrist_shoulder_horizontal:
+    joints: [wrist, shoulder]
+    type: horizontal_distance
+    description: "Horizontal offset of wrist from shoulder (dumbbell path vs shoulder)"
+
+# Tracks one side (camera-facing arm); keep both bells moving similarly — second arm not modeled here.
+rep_detection:
+  tracking_angle: elbow_angle
+  standing_range: [142, 185]
+  bottom_range: [48, 110]
+  min_rep_duration_frames: 6
+  max_rep_duration_frames: 100
+
+form_rules:
+  not_touching_chest:
+    angle: elbow_angle
+    threshold: 85
+    direction: above
+    at_phase: bottom
+    severity: warning
+    feedback: "Touch your chest — don't cut range on the way down"
+    feedback_da: "Rør brystet — afkort ikke bevægeudslaget på vej ned"
+
+  elbow_flare:
+    angle: shoulder_angle
+    threshold: 75
+    direction: above
+    severity: warning
+    feedback: "Elbows too flared — tuck them ~45° to protect shoulders"
+    feedback_da: "Albuerne flarer for meget — hold dem ca. 45° fra kroppen"
+
+  incomplete_lockout:
+    angle: elbow_angle
+    threshold: 160
+    direction: below
+    at_phase: top
+    severity: info
+    feedback: "Fully lock out at the top with both dumbbells"
+    feedback_da: "Stræk armene fuldt ud i toppen begge håndvægte"
+
+ml_model:
+  path: "models/bench_press_classifier.pkl"
+  features: [elbow_angle, shoulder_angle, wrist_shoulder_horizontal]
+  sequence_length: 12
+  labels:
+    - good
+    - not_touching_chest
+    - elbow_flare
+    - incomplete_lockout

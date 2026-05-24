@@ -1,0 +1,27 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Trained models — regenerate with src/data/trainer.py
+*.pkl
+*.onnx
+
+# MediaPipe pose models — downloaded automatically at build/first-run
+*.task
+
+# Voice TTS models
+models/tts/
+
+# Training data — collected locally, not committed
+data/raw/
+data/processed/
+data/external/
+data/labeled/
+
+# OS
+.DS_Store
+*.ipynb_checkpoints/

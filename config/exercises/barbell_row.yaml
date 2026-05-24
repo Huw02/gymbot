@@ -1,0 +1,64 @@
+name: barbell_row
+display_name: "Dumbbell Row"
+required_view: side
+primary_joints:
+  - left_hip
+  - left_knee
+  - left_shoulder
+  - left_elbow
+  - left_wrist
+
+angles:
+  elbow_angle:
+    joints: [shoulder, elbow, wrist]
+    description: "Angle at the elbow — tracked arm"
+  hip_angle:
+    joints: [shoulder, hip, knee]
+    description: "Hip hinge angle"
+  back_angle:
+    joints: [shoulder, hip, vertical]
+    description: "Torso angle relative to vertical"
+
+# Bent-over row with dumbbells (typically single-arm per set); film the working arm closest to camera.
+rep_detection:
+  tracking_angle: elbow_angle
+  standing_range: [148, 185]
+  bottom_range: [50, 115]
+  min_rep_duration_frames: 7
+  max_rep_duration_frames: 95
+
+form_rules:
+  torso_swing:
+    angle: back_angle
+    threshold: 20
+    direction: above
+    severity: warning
+    feedback: "Too much torso swing — keep back angle stable"
+    feedback_da: "For meget torso-sving — hold rygvinklen stabil"
+
+  rounded_back:
+    angle: back_angle
+    threshold: 25
+    direction: below
+    severity: danger
+    feedback: "Rounded lower back — maintain a neutral spine"
+    feedback_da: "Rundet lænde — hold neutral rygsøjle"
+
+  incomplete_row:
+    angle: elbow_angle
+    threshold: 90
+    direction: above
+    at_phase: top
+    severity: warning
+    feedback: "Pull the dumbbell fully toward your torso"
+    feedback_da: "Træk håndvægten helt ind til kroppen"
+
+ml_model:
+  path: "models/barbell_row_classifier.pkl"
+  features: [elbow_angle, hip_angle, back_angle]
+  sequence_length: 15
+  labels:
+    - good
+    - torso_swing
+    - rounded_back
+    - incomplete_row

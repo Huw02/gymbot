@@ -1,0 +1,75 @@
+name: shoulder_press
+display_name: "Standing Overhead Press"
+required_view: side
+primary_joints:
+  - left_shoulder
+  - left_elbow
+  - left_wrist
+  - left_hip
+  - left_knee
+
+angles:
+  elbow_angle:
+    joints: [shoulder, elbow, wrist]
+    description: "Angle at the elbow joint"
+  shoulder_angle:
+    joints: [hip, shoulder, elbow]
+    description: "Upper arm angle relative to torso"
+  back_angle:
+    joints: [shoulder, hip, vertical]
+    description: "Torso angle relative to vertical"
+  knee_angle:
+    joints: [hip, knee, ankle]
+    description: "Knee angle (detects leg drive)"
+
+# RepCounter only uses standing_range[0] as lockout threshold (see rep_counter.py).
+# OHP is slow and side-view elbow_angle rarely reads a perfect 180° — keep bands wide.
+rep_detection:
+  tracking_angle: elbow_angle
+  standing_range: [135, 185]
+  bottom_range: [35, 125]
+  min_rep_duration_frames: 6
+  max_rep_duration_frames: 150
+
+form_rules:
+  back_arch:
+    angle: back_angle
+    threshold: 15
+    direction: below
+    severity: warning
+    feedback: "Excessive back arch — brace your core and keep hips tucked"
+    feedback_da: "For meget ryghvælvning — spænd maven og hold hofterne under"
+
+  incomplete_lockout:
+    angle: elbow_angle
+    threshold: 165
+    direction: below
+    at_phase: top
+    severity: warning
+    feedback: "Fully lock out your arms overhead"
+    feedback_da: "Stræk armene fuldt ud over hovedet"
+
+  leg_drive:
+    angle: knee_angle
+    threshold: 155
+    direction: below
+    severity: warning
+    feedback: "No leg drive — keep legs straight for strict press"
+    feedback_da: "Ingen benhjælp — hold benene strakte for et strengt pres"
+
+  elbow_flare:
+    detection_method: ml_only
+    severity: warning
+    feedback: "Elbows flaring too wide — keep them slightly forward"
+    feedback_da: "Albuerne flarer for meget ud — hold dem lidt fremad"
+
+ml_model:
+  path: "models/shoulder_press_classifier.pkl"
+  features: [elbow_angle, shoulder_angle, back_angle, knee_angle]
+  sequence_length: 15
+  labels:
+    - good
+    - back_arch
+    - incomplete_lockout
+    - leg_drive
+    - elbow_flare

@@ -1,0 +1,84 @@
+name: deadlift
+display_name: "Conventional Deadlift"
+required_view: side
+primary_joints:
+  - left_hip
+  - left_knee
+  - left_ankle
+  - left_shoulder
+  - left_wrist
+
+angles:
+  knee_angle:
+    joints: [hip, knee, ankle]
+    description: "Angle at the knee joint"
+  hip_angle:
+    joints: [shoulder, hip, knee]
+    description: "Torso-to-thigh angle at hip"
+  back_angle:
+    joints: [shoulder, hip, vertical]
+    description: "Torso angle relative to vertical"
+  bar_position:
+    joints: [wrist, ankle]
+    type: horizontal_distance
+    description: "Horizontal offset of bar from ankle"
+
+phases:
+  - name: setup
+    condition: "knee_angle < 160 AND hip_angle < 120"
+  - name: lifting
+    condition: "hip_angle is increasing"
+  - name: lockout
+    condition: "knee_angle > 170 AND hip_angle > 170"
+
+rep_detection:
+  tracking_angle: hip_angle
+  standing_range: [165, 180]
+  bottom_range: [50, 100]
+  min_rep_duration_frames: 10
+  max_rep_duration_frames: 80
+
+form_rules:
+  rounded_back:
+    angle: back_angle
+    threshold: 30
+    direction: below
+    at_phase: lifting
+    severity: danger
+    feedback: "Keep your back straight — drive your chest up"
+    feedback_da: "Hold ryggen ret — løft brystet op"
+
+  hips_rising_first:
+    detection_method: rate_comparison
+    compare: [hip_angle_rate, knee_angle_rate]
+    condition: "hip_angle_rate > knee_angle_rate * 1.5 during first 30% of lift"
+    severity: warning
+    feedback: "Your hips are shooting up too fast — push through your legs"
+    feedback_da: "Hofterne rejser sig for hurtigt — pres igennem benene"
+
+  bar_drift:
+    angle: bar_position
+    threshold: 50
+    severity: warning
+    feedback: "Keep the bar close to your body — drag it up your shins"
+    feedback_da: "Hold stangen tæt på kroppen — træk den op langs skinnebenet"
+
+  hyperextension:
+    angle: hip_angle
+    threshold: 185
+    direction: above
+    at_phase: lockout
+    severity: warning
+    feedback: "Don't lean back at the top — stand tall with neutral spine"
+    feedback_da: "Læn ikke tilbage i toppen — stå oprejst med neutral rygsøjle"
+
+ml_model:
+  path: "models/deadlift_classifier.pkl"
+  features: [knee_angle, hip_angle, back_angle, bar_position]
+  sequence_length: 15
+  labels:
+    - good
+    - rounded_back
+    - hips_rising_first
+    - bar_drift_forward
+    - hyperextension

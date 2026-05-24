@@ -1,0 +1,70 @@
+name: bicep_curl
+display_name: "Bicep Curl"
+required_view: side
+primary_joints:
+  - left_shoulder
+  - left_elbow
+  - left_wrist
+  - left_hip
+
+angles:
+  elbow_angle:
+    joints: [shoulder, elbow, wrist]
+    description: "Angle at the elbow joint"
+  back_angle:
+    joints: [shoulder, hip, vertical]
+    description: "Torso angle relative to vertical — detects swinging"
+  shoulder_angle:
+    joints: [hip, shoulder, elbow]
+    description: "Upper arm angle — detects elbow drifting forward"
+
+rep_detection:
+  tracking_angle: elbow_angle
+  standing_range: [140, 180]        # arm hanging down / extended
+  bottom_range: [25, 70]            # arm fully curled
+  min_rep_duration_frames: 6
+  max_rep_duration_frames: 50
+
+form_rules:
+  incomplete_curl:
+    angle: elbow_angle
+    threshold: 60
+    direction: above
+    at_phase: bottom
+    severity: warning
+    feedback: "Curl all the way up — squeeze at the top"
+    feedback_da: "Curl hele vejen op — spænd i toppen"
+
+  incomplete_extension:
+    angle: elbow_angle
+    threshold: 130
+    direction: below
+    at_phase: top
+    severity: info
+    feedback: "Fully extend at the bottom for full range of motion"
+    feedback_da: "Stræk armen fuldt ud i bunden for fuldt bevægeudslag"
+
+  swinging:
+    angle: back_angle
+    threshold: 30
+    direction: above
+    severity: warning
+    feedback: "No swinging — keep your torso still"
+    feedback_da: "Ingen sving — hold overkroppen stille"
+
+  elbow_drift:
+    detection_method: ml_only
+    severity: warning
+    feedback: "Keep your elbow at your side — don't let it drift forward"
+    feedback_da: "Hold albuen ved siden — lad den ikke glide fremad"
+
+ml_model:
+  path: "models/bicep_curl_classifier.pkl"
+  features: [elbow_angle, back_angle, shoulder_angle]
+  sequence_length: 12
+  labels:
+    - good
+    - incomplete_curl
+    - incomplete_extension
+    - swinging
+    - elbow_drift

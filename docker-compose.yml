@@ -1,0 +1,21 @@
+services:
+  gymbot:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      # Models cached on host so rebuilds don't re-download
+      - ./models:/app/models
+      # Voice clips recorded in studio
+      - ./audio:/app/audio
+      # Training data and labeled reps
+      - ./data:/app/data
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/exercises')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s

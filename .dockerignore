@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.git/
+.pytest_cache/
+notebooks/
+tests/
+.DS_Store
+# Don't bake training data into image — use volume mounts instead
+data/raw/
+data/processed/
+data/labeled/
+data/external/

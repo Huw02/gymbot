@@ -1,0 +1,72 @@
+name: squat
+display_name: "Barbell Squat"
+required_view: side
+primary_joints:
+  - left_hip
+  - left_knee
+  - left_ankle
+  - left_shoulder
+
+angles:
+  knee_angle:
+    joints: [hip, knee, ankle]
+    description: "Angle at the knee joint"
+  hip_angle:
+    joints: [shoulder, hip, knee]
+    description: "Torso-to-thigh angle at hip"
+  back_angle:
+    joints: [shoulder, hip, vertical]
+    description: "Torso angle relative to vertical"
+  ankle_angle:
+    joints: [knee, ankle, foot]
+    description: "Shin angle at ankle"
+
+rep_detection:
+  tracking_angle: knee_angle
+  standing_range: [160, 180]
+  bottom_range: [60, 110]
+  min_rep_duration_frames: 8
+  max_rep_duration_frames: 60
+
+form_rules:
+  depth:
+    angle: hip_angle
+    threshold: 90
+    direction: below
+    severity: warning
+    feedback: "Go deeper — hips should drop below knee level"
+    feedback_da: "Gå dybere — hofterne skal ned under knæniveau"
+
+  forward_lean:
+    angle: back_angle
+    threshold: 45
+    direction: below
+    severity: warning
+    feedback: "You're leaning too far forward — keep chest up"
+    feedback_da: "Du hælder for meget fremover — hold brystet oppe"
+
+  knee_valgus:
+    detection_method: ml_only
+    severity: danger
+    feedback: "Knees are caving inward — push them out over your toes"
+    feedback_da: "Knæene falder indad — skub dem ud over tæerne"
+
+  lockout:
+    angle: knee_angle
+    threshold: 170
+    direction: above
+    at_phase: top
+    severity: info
+    feedback: "Fully extend at the top of each rep"
+    feedback_da: "Stræk fuldt ud i toppen af hvert løft"
+
+ml_model:
+  path: "models/squat_classifier.pkl"
+  features: [knee_angle, hip_angle, back_angle, ankle_angle]
+  sequence_length: 15
+  labels:
+    - good
+    - not_deep_enough
+    - forward_lean
+    - knee_valgus
+    - butt_wink

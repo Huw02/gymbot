@@ -1,0 +1,34 @@
+camera:
+  source: 0
+  width: 1280
+  height: 720
+  fps: 30
+
+pose:
+  model_complexity: 2
+  min_detection_confidence: 0.5
+  min_tracking_confidence: 0.5
+  smooth_landmarks: true
+
+display:
+  show_skeleton: true
+  show_angles: true
+  show_phase: true
+  show_rep_count: true
+  show_form_score: true
+  skeleton_thickness: 2
+  window_name: "Exercise Form Checker"
+
+feedback:
+  voice_enabled: true
+  voice_cooldown_seconds: 5
+  language: "en"
+  tts_engine: "pyttsx3"
+  piper_voice_en: "en_US-lessac-medium"
+  piper_voice_da: "da_DK-talesyntese-medium"
+
+analysis:
+  use_ml_model: true
+  ml_confidence_threshold: 0.75
+  angle_smoothing_window: 5
+  form_score_decay: 0.95
