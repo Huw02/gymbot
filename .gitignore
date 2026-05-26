@@ -22,6 +22,9 @@ data/processed/
 data/external/
 data/labeled/
 
+# Voice clips — recorded locally, not committed
+audio/*/
+
 # OS
 .DS_Store
 *.ipynb_checkpoints/

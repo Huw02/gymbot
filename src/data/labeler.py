@@ -84,6 +84,10 @@ def label_session(
             label = _prompt_label(labels_cfg, rep_file.name, labeled_count, total, session_folder)
             if label is None:
                 break
+            if label == "__delete__":
+                rep_file.unlink()
+                print(f"Deleted: {rep_file.name}\n")
+                continue
 
             writer.writerow({
                 "rep_file": rel_path,
@@ -137,7 +141,7 @@ def _prompt_label(
     print(f"\nRep: {rep_name}  {progress}{session_hint}")
     for i, label in enumerate(labels):
         print(f"  {i}: {label}")
-    print("  s: skip   q: quit")
+    print("  s: skip   d: delete file   q: quit")
 
     while True:
         choice = input("Label: ").strip().lower()
@@ -147,6 +151,9 @@ def _prompt_label(
         if choice == "s":
             plt.close("all")
             return None
+        if choice == "d":
+            plt.close("all")
+            return "__delete__"
         if choice.isdigit():
             idx = int(choice)
             if 0 <= idx < len(labels):
@@ -155,7 +162,7 @@ def _prompt_label(
         if choice in labels:
             plt.close("all")
             return choice
-        print(f"Invalid. Enter 0-{len(labels)-1}, label name, 's', or 'q'.")
+        print(f"Invalid. Enter 0-{len(labels)-1}, label name, 's', 'd', or 'q'.")
 
 
 if __name__ == "__main__":

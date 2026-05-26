@@ -143,12 +143,17 @@
           <div class="corner-mark br"></div>
           <div class="vignette"></div>
 
+          <!-- Countdown overlay -->
+          <div class="countdown hidden" id="countdown-overlay">
+            <div class="countdown-num" id="countdown-num">5</div>
+          </div>
+
           <!-- HUD overlay -->
           <div class="feed-hud">
             <div class="hud-row">
               <div class="hud-chip live">
                 <span class="live-dot"></span>
-                <span id="hud-live-text" style="letter-spacing:0.16em">LIVE · MEDIAPIPE · 12FPS</span>
+                <span style="letter-spacing:0.16em">LIVE</span>
               </div>
               <div class="hud-chip">
                 <div class="label">Session time</div>
@@ -163,15 +168,9 @@
                 <div class="label">Phase</div>
                 <div class="value" id="hud-phase">—</div>
               </div>
-              <div style="display:flex;gap:12px">
-                <div class="hud-chip">
-                  <div class="label">Rep</div>
-                  <div class="value accent metric" id="hud-reps">00</div>
-                </div>
-                <div class="hud-chip">
-                  <div class="label">Form</div>
-                  <div class="value metric" id="hud-score">—<span style="font-size:11px;color:var(--fg-3)">/100</span></div>
-                </div>
+              <div class="hud-chip">
+                <div class="label">Rep</div>
+                <div class="value accent metric" id="hud-reps">00</div>
               </div>
             </div>
           </div>
@@ -187,6 +186,7 @@
         <div class="feed-toolbar">
           <div class="feed-footer">
             <button class="btn danger" id="stop-btn">■ End set</button>
+            <button class="btn" id="skeleton-btn">Skeleton on</button>
             <button class="btn primary" id="finish-btn">
               Finish set <span class="arrow">→</span>
             </button>
@@ -264,6 +264,38 @@
   </div>
 
 </div><!-- .app-frame -->
+
+<!-- ── Chat widget ──────────────────────────────────────────────── -->
+<div class="chat-panel hidden" id="chat-panel" role="dialog" aria-label="CUE assistant">
+  <div class="chat-header">
+    <div class="chat-avatar"></div>
+    <div class="chat-header-text">
+      <div class="chat-name">CUE Assistant</div>
+      <div class="chat-sub">RAG · not connected yet</div>
+    </div>
+  </div>
+  <div class="chat-messages" id="chat-messages">
+    <div class="chat-msg bot">
+      <div class="chat-bubble">
+        Hey! I'm your coaching assistant. Ask me anything about form, programming, or the exercises in your library.<br><br>
+        <span style="color:var(--fg-3);font-family:var(--f-mono);font-size:11px;letter-spacing:0.1em">RAG BACKEND NOT CONNECTED</span>
+      </div>
+      <span class="chat-time">now</span>
+    </div>
+  </div>
+  <div class="chat-input-row">
+    <textarea
+      class="chat-input"
+      id="chat-input"
+      placeholder="Ask about form, exercises…"
+      rows="1"
+      autocomplete="off"
+    ></textarea>
+    <button class="chat-send" id="chat-send" aria-label="Send">↑</button>
+  </div>
+</div>
+
+<button class="chat-fab" id="chat-fab" aria-label="Open assistant">💬</button>
 
 <script src="/static/app.js"></script>
 </body>

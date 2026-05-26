@@ -1,11 +1,13 @@
 from __future__ import annotations
 import asyncio
+import io
 import json
+import zipfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from src.analysis.exercise_config import available_exercises, load_exercise
@@ -64,6 +66,17 @@ async def get_rules(name: str):
     return {"exercise": name, "rules": rules}
 
 
+@app.get("/api/audio/{exercise}")
+async def list_audio(exercise: str):
+    clips: list[str] = []
+    exercise_path = _AUDIO / exercise
+    if exercise_path.is_dir():
+        for ext in (".webm", ".wav", ".mp3", ".ogg"):
+            for f in exercise_path.glob(f"*{ext}"):
+                clips.append(f.stem)
+    return {"exercise": exercise, "clips": clips}
+
+
 @app.get("/api/audio/{exercise}/{rule_name}")
 async def get_audio(exercise: str, rule_name: str):
     for ext in (".webm", ".wav", ".mp3", ".ogg"):
@@ -92,6 +105,21 @@ async def delete_audio(exercise: str, rule_name: str):
     return JSONResponse({"error": "not found"}, status_code=404)
 
 
+@app.get("/api/audio/export")
+async def export_audio():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for audio_file in sorted(_AUDIO.rglob("*")):
+            if audio_file.is_file():
+                zf.write(audio_file, audio_file.relative_to(_AUDIO.parent))
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/zip",
+        headers={"Content-Disposition": "attachment; filename=voice_pack.zip"},
+    )
+
+
 # ── WebSocket ──────────────────────────────────────────────────────────
 
 @app.websocket("/ws/{exercise}")
@@ -103,10 +131,14 @@ async def websocket_endpoint(websocket: WebSocket, exercise: str):
 
     try:
         while True:
-            jpeg_bytes = await websocket.receive_bytes()
-            # Run CPU-heavy processing in thread pool so event loop stays free
-            result = await loop.run_in_executor(None, processor.process, jpeg_bytes)
-            await websocket.send_text(json.dumps(result))
+            msg = await websocket.receive()
+            if "text" in msg:
+                cmd = json.loads(msg["text"])
+                if cmd.get("action") == "toggle_skeleton":
+                    processor.toggle_skeleton()
+            elif "bytes" in msg:
+                result = await loop.run_in_executor(None, processor.process, msg["bytes"])
+                await websocket.send_text(json.dumps(result))
     except WebSocketDisconnect:
         pass
     finally:

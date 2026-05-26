@@ -12,6 +12,11 @@ const EQUIP = {
   lateral_raise: 'Dumbbell',
 };
 const SEV_ICON = { good: '✓', info: 'i', warning: '!', danger: '✕' };
+const TRACKING_ANGLE = {
+  squat: 'Knee angle', deadlift: 'Hip angle', shoulder_press: 'Elbow angle',
+  bench_press: 'Elbow angle', barbell_row: 'Hip angle', bicep_curl: 'Elbow angle',
+  lateral_raise: 'Arm raise angle', incline_dumbbell_press: 'Elbow angle',
+};
 const PHASE_ORDER = ['STANDING', 'DESCENDING', 'BOTTOM', 'ASCENDING'];
 const SCREENS = ['onboard', 'picker', 'analysis', 'summary'];
 const CRUMBS = {
@@ -38,6 +43,7 @@ let currentExercise = null;
 let currentExMeta   = null;
 let lastRule        = null;
 let firstFrameRecv  = false;
+const audioCache    = {};
 let elapsedSeconds  = 0;
 let elapsedInterval = null;
 let sendInterval    = null;
@@ -101,6 +107,32 @@ function formatName(s) {
   return s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
+// ── Countdown ──────────────────────────────────────────────────────────
+function runCountdown(seconds) {
+  return new Promise(resolve => {
+    const overlay = document.getElementById('countdown-overlay');
+    const numEl   = document.getElementById('countdown-num');
+    let remaining = seconds;
+
+    overlay.classList.remove('hidden');
+    numEl.textContent = remaining;
+
+    const tick = setInterval(() => {
+      remaining--;
+      if (remaining <= 0) {
+        clearInterval(tick);
+        overlay.classList.add('hidden');
+        resolve();
+      } else {
+        numEl.textContent = remaining;
+        numEl.style.animation = 'none';
+        numEl.offsetHeight; // reflow to restart animation
+        numEl.style.animation = '';
+      }
+    }, 1000);
+  });
+}
+
 // ── Session lifecycle ──────────────────────────────────────────────────
 async function startSession(exerciseName) {
   currentExercise = exerciseName;
@@ -132,7 +164,13 @@ async function startSession(exerciseName) {
   captureCanvas.width  = webcam.videoWidth  || 640;
   captureCanvas.height = webcam.videoHeight || 480;
 
+  // Preload voice clips so playback is instant (no fetch latency mid-session)
+  Object.keys(audioCache).forEach(k => delete audioCache[k]);
+  preloadAudio(exerciseName);
+
   goTo('analysis');
+
+  await runCountdown(5);
 
   // Side panel
   document.getElementById('side-ex-name').textContent = currentExMeta.name;
@@ -157,7 +195,6 @@ async function startSession(exerciseName) {
   // Reset HUD
   document.getElementById('hud-phase').textContent   = '—';
   document.getElementById('hud-reps').textContent    = '00';
-  document.getElementById('hud-score').innerHTML     = '—<span style="font-size:11px;color:var(--fg-3)">/100</span>';
   document.getElementById('hud-time').textContent    = '00:00';
   document.getElementById('feedback-pill').classList.add('hidden');
 
@@ -215,6 +252,15 @@ function stopSessionTimers() {
 // ── Event wiring ───────────────────────────────────────────────────────
 document.getElementById('stop-btn').addEventListener('click', endSession);
 document.getElementById('finish-btn').addEventListener('click', finishSession);
+
+let skeletonOn = true;
+document.getElementById('skeleton-btn').addEventListener('click', () => {
+  skeletonOn = !skeletonOn;
+  document.getElementById('skeleton-btn').textContent = skeletonOn ? 'Skeleton on' : 'Skeleton off';
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ action: 'toggle_skeleton' }));
+  }
+});
 document.getElementById('start-btn').addEventListener('click', () => goTo('picker'));
 document.getElementById('brand-btn').addEventListener('click', () => {
   if (currentScreen === 'analysis') endSession();
@@ -292,8 +338,6 @@ function handleMessage(msg) {
 
   document.getElementById('hud-phase').textContent = phase[0] + phase.slice(1).toLowerCase();
   document.getElementById('hud-reps').textContent  = String(reps).padStart(2, '0');
-  document.getElementById('hud-score').innerHTML   =
-    `${Math.round(score)}<span style="font-size:11px;color:var(--fg-3)">/100</span>`;
   document.getElementById('side-score').textContent = Math.round(score);
 
   // Phase track
@@ -384,10 +428,29 @@ function setBar(name, pct) {
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
 // ── Audio ──────────────────────────────────────────────────────────────
+async function preloadAudio(exercise) {
+  try {
+    const { rules } = await fetch(`/api/exercise/${exercise}/rules`).then(r => r.json());
+    for (const r of (rules || [])) {
+      const resp = await fetch(`/api/audio/${exercise}/${r.name}`, { method: 'HEAD' });
+      if (resp.ok) {
+        const a = new Audio(`/api/audio/${exercise}/${r.name}`);
+        a.load();
+        audioCache[r.name] = a;
+      }
+    }
+  } catch {}
+}
+
 function playAudio(exercise, rule) {
-  const a = new Audio(`/api/audio/${exercise}/${rule}`);
-  a.onerror = () => {};
-  a.play().catch(() => {});
+  const cached = audioCache[rule];
+  if (cached) {
+    cached.currentTime = 0;
+    cached.play().catch(() => {});
+  } else {
+    const a = new Audio(`/api/audio/${exercise}/${rule}`);
+    a.play().catch(() => {});
+  }
 }
 
 // ── Summary screen ─────────────────────────────────────────────────────
@@ -449,7 +512,7 @@ function buildSummary() {
         </div>
         <div>
           <div class="eyebrow" style="margin-bottom:8px">Avg tempo</div>
-          <div class="stat-num metric">2.4<span style="font-size:18px;color:var(--fg-3)">s</span></div>
+          <div class="stat-num metric">${reps > 0 ? (elapsed / reps).toFixed(1) : '—'}<span style="font-size:18px;color:var(--fg-3)">s</span></div>
         </div>
       </div>
     </div>
@@ -458,7 +521,7 @@ function buildSummary() {
       <div class="tempo-card">
         <div class="eyebrow">Range of motion · per rep</div>
         <div style="display:flex;justify-content:space-between;margin-top:8px;font-family:var(--f-mono);font-size:11px;color:var(--fg-2)">
-          <span>HIP ANGLE °</span>
+          <span>${(TRACKING_ANGLE[currentExercise] || 'Primary angle').toUpperCase()} °</span>
           <span style="color:var(--accent)">● your set</span>
         </div>
         <div class="tempo-chart">
@@ -473,21 +536,16 @@ function buildSummary() {
         <div style="display:flex;justify-content:space-between;margin-top:8px;font-family:var(--f-mono);font-size:10px;color:var(--fg-3);letter-spacing:0.12em">
           <span>REP 01</span><span>REP ${String(reps).padStart(2,'0')}</span>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:28px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:28px">
           <div>
             <div class="eyebrow">Best rep</div>
             <div style="font-family:var(--f-display);font-size:36px;margin-top:4px">#${Math.max(1, Math.ceil(reps * 0.4))}</div>
             <div style="font-family:var(--f-mono);font-size:10px;color:var(--fg-2);letter-spacing:0.14em">SCORE ${score}</div>
           </div>
           <div>
-            <div class="eyebrow">Avg depth</div>
-            <div style="font-family:var(--f-display);font-size:36px;margin-top:4px">118<span style="font-size:14px;color:var(--fg-3)">°</span></div>
-            <div style="font-family:var(--f-mono);font-size:10px;color:var(--fg-2);letter-spacing:0.14em">HIP-KNEE</div>
-          </div>
-          <div>
-            <div class="eyebrow">Consistency</div>
-            <div style="font-family:var(--f-display);font-size:36px;margin-top:4px">0.83</div>
-            <div style="font-family:var(--f-mono);font-size:10px;color:var(--fg-2);letter-spacing:0.14em">R-VALUE</div>
+            <div class="eyebrow">Cues given</div>
+            <div style="font-family:var(--f-display);font-size:36px;margin-top:4px">${sessionLog.length}</div>
+            <div style="font-family:var(--f-mono);font-size:10px;color:var(--fg-2);letter-spacing:0.14em">TOTAL</div>
           </div>
         </div>
       </div>
@@ -509,3 +567,75 @@ function buildSummary() {
 
 // ── Init ───────────────────────────────────────────────────────────────
 loadExercises();
+
+// ── Chat widget ────────────────────────────────────────────────────────
+(function initChat() {
+  const fab      = document.getElementById('chat-fab');
+  const panel    = document.getElementById('chat-panel');
+  const messages = document.getElementById('chat-messages');
+  const input    = document.getElementById('chat-input');
+  const sendBtn  = document.getElementById('chat-send');
+
+  // Toggle panel
+  fab.addEventListener('click', () => {
+    const open = !panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', open);
+    fab.classList.toggle('open', !open);
+    fab.textContent = open ? '💬' : '✕';
+    if (!open) input.focus();
+  });
+
+  // Auto-grow textarea
+  input.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+  });
+
+  // Send on Enter (Shift+Enter = newline)
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+  sendBtn.addEventListener('click', sendMessage);
+
+  function sendMessage() {
+    const text = input.value.trim();
+    if (!text) return;
+
+    appendMsg('user', text);
+    input.value = '';
+    input.style.height = 'auto';
+    sendBtn.disabled = true;
+
+    // Thinking indicator
+    const thinkingEl = appendMsg('bot', 'Thinking…', true);
+
+    // Stub — replace this fetch with the real RAG endpoint later
+    setTimeout(() => {
+      thinkingEl.remove();
+      appendMsg('bot',
+        'The RAG backend isn\'t connected yet — this is a UI placeholder. ' +
+        'Once the backend is wired up I\'ll answer questions about your form data and exercise library.'
+      );
+      sendBtn.disabled = false;
+    }, 900 + Math.random() * 600);
+  }
+
+  function appendMsg(role, text, thinking = false) {
+    const now  = new Date();
+    const time = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+
+    const wrap = document.createElement('div');
+    wrap.className = `chat-msg ${role}${thinking ? ' thinking' : ''}`;
+    wrap.innerHTML = `
+      <div class="chat-bubble">${escapeHtml(text)}</div>
+      <span class="chat-time">${time}</span>`;
+    messages.appendChild(wrap);
+    messages.scrollTop = messages.scrollHeight;
+    return wrap;
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+            .replace(/\n/g,'<br>');
+  }
+})();

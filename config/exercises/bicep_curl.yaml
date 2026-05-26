@@ -64,7 +64,5 @@ ml_model:
   sequence_length: 12
   labels:
     - good
-    - incomplete_curl
-    - incomplete_extension
     - swinging
     - elbow_drift

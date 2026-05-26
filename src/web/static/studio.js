@@ -29,6 +29,20 @@ async function loadExercises() {
 
   // Auto-select first
   if (exercises.length) selectExercise(exercises[0]);
+
+  // Populate all sidebar dots in the background without blocking
+  exercises.forEach(async name => {
+    try {
+      const [{ rules = [] }, existingClips] = await Promise.all([
+        fetch(`/api/exercise/${name}/rules`).then(r => r.json()),
+        fetchExistingClips(name),
+      ]);
+      const exists = rules.map(r => existingClips.has(r.name));
+      updateSidebarDot(name, rules, exists);
+      const countEl = document.getElementById(`count-ex-${name}`);
+      if (countEl) countEl.textContent = `${exists.filter(Boolean).length}/${rules.length}`;
+    } catch {}
+  });
 }
 
 function formatName(s) {
@@ -47,16 +61,24 @@ async function selectExercise(name) {
   document.getElementById('studio-eyebrow').textContent = `Voice studio · ${formatName(name)}`;
   document.getElementById('cov-exname').textContent     = formatName(name);
 
-  const res  = await fetch(`/api/exercise/${name}/rules`);
-  const data = await res.json();
-  const rules = data.rules || [];
+  const [{ rules = [] }, existingClips] = await Promise.all([
+    fetch(`/api/exercise/${name}/rules`).then(r => r.json()),
+    fetchExistingClips(name),
+  ]);
 
-  // Check which clips exist
-  const exists = await Promise.all(rules.map(r => clipExists(name, r.name)));
+  const exists = rules.map(r => existingClips.has(r.name));
 
   buildCueRows(name, rules, exists);
   updateCoverage(name, rules, exists);
   updateSidebarDot(name, rules, exists);
+  rules.forEach((r, i) => { if (exists[i]) loadClipDuration(name, r.name); });
+}
+
+async function fetchExistingClips(exercise) {
+  try {
+    const { clips } = await fetch(`/api/audio/${exercise}`).then(r => r.json());
+    return new Set(clips || []);
+  } catch { return new Set(); }
 }
 
 function clipExists(exercise, ruleName) {
@@ -108,7 +130,7 @@ function buildCueRows(exercise, rules, exists) {
       </span>
       <span class="ch-text">${rule.feedback}</span>
       <span class="ch-sev"><span class="sev-pill sev-${rule.severity}">${rule.severity}</span></span>
-      <span class="ch-time metric" id="dur-${rule.name}">${hasClip ? '~2.4s' : '—'}</span>
+      <span class="ch-time metric" id="dur-${rule.name}">—</span>
       <span class="ch-play" id="play-col-${rule.name}">
         ${hasClip
           ? `<button class="play-btn" id="play-${rule.name}" title="Preview">▶</button>`
@@ -128,6 +150,16 @@ function buildCueRows(exercise, rules, exists) {
     document.getElementById(`rec-${rule.name}`)
       .addEventListener('click', () => toggleRecord(exercise, rule));
   });
+}
+
+// ── Clip duration ──────────────────────────────────────────────────────
+function loadClipDuration(exercise, ruleName) {
+  const el = document.getElementById(`dur-${ruleName}`);
+  if (!el) return;
+  const a = new Audio(`/api/audio/${exercise}/${ruleName}`);
+  a.addEventListener('loadedmetadata', () => {
+    el.textContent = `${a.duration.toFixed(1)}s`;
+  }, { once: true });
 }
 
 // ── Preview ────────────────────────────────────────────────────────────
@@ -213,13 +245,14 @@ async function saveClip(exercise, ruleName) {
       }
 
       document.getElementById(`row-${ruleName}`)?.classList.replace('no-clip', 'has-clip');
-      document.getElementById(`dur-${ruleName}`).textContent = '~2.4s';
+      loadClipDuration(exercise, ruleName);
 
       // Refresh coverage
-      const res2  = await fetch(`/api/exercise/${exercise}/rules`);
-      const data  = await res2.json();
-      const rules = data.rules || [];
-      const ex    = await Promise.all(rules.map(r => clipExists(exercise, r.name)));
+      const [{ rules = [] }, existingClips] = await Promise.all([
+        fetch(`/api/exercise/${exercise}/rules`).then(r => r.json()),
+        fetchExistingClips(exercise),
+      ]);
+      const ex = rules.map(r => existingClips.has(r.name));
       updateCoverage(exercise, rules, ex);
       updateSidebarDot(exercise, rules, ex);
     }
@@ -236,17 +269,21 @@ async function deleteClip(exercise, ruleName) {
   document.getElementById(`row-${ruleName}`)?.classList.replace('has-clip', 'no-clip');
   document.getElementById(`dur-${ruleName}`).textContent = '—';
 
-  const res2  = await fetch(`/api/exercise/${exercise}/rules`);
-  const data  = await res2.json();
-  const rules = data.rules || [];
-  const ex    = await Promise.all(rules.map(r => clipExists(exercise, r.name)));
+  const [{ rules = [] }, existingClips] = await Promise.all([
+    fetch(`/api/exercise/${exercise}/rules`).then(r => r.json()),
+    fetchExistingClips(exercise),
+  ]);
+  const ex = rules.map(r => existingClips.has(r.name));
   updateCoverage(exercise, rules, ex);
   updateSidebarDot(exercise, rules, ex);
 }
 
-// ── Export (stub) ──────────────────────────────────────────────────────
+// ── Export ─────────────────────────────────────────────────────────────
 document.getElementById('export-btn').addEventListener('click', () => {
-  alert('Export: zip the /audio/ directory from your server to share voice packs.');
+  const a = document.createElement('a');
+  a.href = '/api/audio/export';
+  a.download = 'voice_pack.zip';
+  a.click();
 });
 
 // ── Init ───────────────────────────────────────────────────────────────

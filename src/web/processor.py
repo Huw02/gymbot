@@ -51,6 +51,7 @@ class FrameProcessor:
         self._rep_counter   = RepCounter(cfg, smoothing_window=analysis_cfg.get("angle_smoothing_window", 5))
         self._ml_classifier = MLClassifier(cfg)
         self._text_feedback = TextFeedback()
+        self._show_skeleton = True
 
     # ------------------------------------------------------------------
 
@@ -103,9 +104,10 @@ class FrameProcessor:
 
         self._text_feedback.tick()
 
-        ov.draw_skeleton(frame, raw_lm,
-                         thickness=self._display_cfg.get("skeleton_thickness", 2),
-                         severity=self._text_feedback.current_severity)
+        if self._show_skeleton:
+            ov.draw_skeleton(frame, raw_lm,
+                             thickness=self._display_cfg.get("skeleton_thickness", 2),
+                             severity=self._text_feedback.current_severity)
         ov.draw_angles(frame, side_lm, angles)
         ov.draw_rep_count(frame, self._rep_counter.rep_count)
         ov.draw_phase(frame, self._rep_counter.phase)
@@ -130,6 +132,9 @@ class FrameProcessor:
             "score":    round(self._form_score, 1),
             "feedback": feedback,
         }
+
+    def toggle_skeleton(self):
+        self._show_skeleton = not self._show_skeleton
 
     def close(self):
         self._extractor.close()
